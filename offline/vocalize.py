@@ -214,7 +214,9 @@ def lexicon():
             if len(columns) != 3:
                 continue
             lemma, form, tags = columns
-            if WORD.fullmatch(form):
+            # A few UniMorph rows list an unpointed form; they would offer the
+            # original spelling back as the only reading.
+            if WORD.fullmatch(form) and re.search(rf"[{MARKS}]", form):
                 part = PARTS_OF_SPEECH.get(re.split(r"[.;]", tags, maxsplit=1)[0], "")
                 meaning = f"נטייה של {lemma}" if form_key(lemma) != form_key(form) else part
                 code = re.split(r"[.;]", tags, maxsplit=1)[0]
@@ -306,19 +308,23 @@ def readings(text):
                                       for form, labels in forms.items())
         elif word in PREDICATE_FORMS:
             choices = list(zip(PREDICATE_FORMS[word], ("צורת הזכר", "צורת הנקבה"), strict=True))
-        else:
-            # An isolated word has no sentence context to disambiguate.
-            # Read lexical entries directly before loading the neural model.
+        elif word in GLOSSES or word in MEANINGS:
+            # Hand-reviewed spellings list their readings in full, so the
+            # model is not needed to complete the chooser.
             choices = expand_readings(lexicon().get(word, {}).values())
-            if not choices:
-                choices = [(form, "צורה מקראית") for form in BIBLICAL_FORMS.get(word, ())]
+        else:
+            # UniMorph is mostly verb forms and the Biblical list is archaic, so
+            # their readings alone can miss the common one (שלו, אותה, גדול).
+            # Fall through to the model and offer its reading beside them.
+            choices = []
         if choices:
             return [{"preferred": 0 if len(choices) == 1 else -1,
                      "readings": [{"text": form, "meaning": label} for form, label in choices]}]
     unpointed = plain(text)
     model_input = unpointed
-    if len(words) > 1 and not unpointed.rstrip(" \t\r\n\"׳״”’)]").endswith((".", "!", "?", "׃", "…")):
+    if not unpointed.rstrip(" \t\r\n\"׳״”’)]").endswith((".", "!", "?", "׃", "…")):
         # The model can confuse a selection boundary with the middle of a word.
+        # A lone word is affected most: without the period, גדול becomes גְּדוֹלְ.
         model_input = unpointed.rstrip() + "."
     predicted = LETTER.findall(predict(model_input, model=model_session(), maxlen=len(model_input) + 1))
     original = LETTER.findall(unpointed)
@@ -374,6 +380,10 @@ def readings(text):
                 _, meanings = candidates.pop(model_key, (model, ("",)))
                 options = expand_readings([(model, meanings), *candidates.values()])
                 preferred = 0
+            elif len(words) == 1 and model != word:
+                # Without context, neither source is trusted over the other.
+                options = expand_readings([(model, ("הצעת המודל",)), *candidates.values()])
+                preferred = -1
             else:
                 options = expand_readings(candidates.values())
                 preferred = 0 if len(candidates) == 1 else -1

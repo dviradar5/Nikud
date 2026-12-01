@@ -281,6 +281,30 @@ class VocalizeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "align"):
             readings("שלום עולם")
 
+    def test_single_word_offers_the_model_reading_beside_rare_lexicon_forms(self):
+        # The lexicon alone holds only a Biblical or verb reading for these spellings.
+        for word, common, rare in (("שלו", "שֶׁלּוֹ", "שָׁלֵו"), ("אותה", "אוֹתָהּ", "אִוְּתָה"),
+                                   ("גדול", "גָּדוֹל", "גִּדּוּל"), ("למשל", "לְמָשָׁל", "לִמְשֹׁל")):
+            with self.subTest(word=word):
+                result = readings(word)[0]
+                forms = [form_key(option["text"]) for option in result["readings"]]
+                self.assertEqual(forms[0], form_key(common))
+                self.assertIn(form_key(rare), forms)
+                self.assertEqual(result["preferred"], -1)
+
+    def test_single_word_model_reading_has_no_boundary_marks(self):
+        for word, expected in (("מחשב", "מַחְשֵׁב"), ("ילד", "יֶלֶד")):
+            with self.subTest(word=word):
+                forms = [form_key(option["text"]) for option in readings(word)[0]["readings"]]
+                self.assertIn(form_key(expected), forms)
+
+    def test_unpointed_lexicon_rows_are_not_offered(self):
+        for word in ("ריקוד", "חוק"):
+            with self.subTest(word=word):
+                result = readings(word)[0]
+                self.assertTrue(all(option["text"] != word for option in result["readings"]))
+                self.assertEqual(result["preferred"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

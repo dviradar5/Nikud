@@ -107,8 +107,9 @@ namespace Nikud
             {
                 if (args.CloseReason == CloseReason.UserClosing) { args.Cancel = true; Hide(); }
             };
-            var stored = Registry.GetValue(@"HKEY_CURRENT_USER\" + Preferences, "Shortcut", "6:74") as string;
-            var parts = (stored ?? "").Split(':');
+            // GetValue returns null, not the default, until the Software\Nikud key exists.
+            var stored = Registry.GetValue(@"HKEY_CURRENT_USER\" + Preferences, "Shortcut", null) as string ?? "6:74";
+            var parts = stored.Split(':');
             uint modifiers;
             int code;
             bool loaded = parts.Length == 2 && uint.TryParse(parts[0], out modifiers)
