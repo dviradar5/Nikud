@@ -12,6 +12,55 @@ from grammar import ABBREVIATIONS
 
 
 class VocalizeTests(unittest.TestCase):
+    def test_shelo_distinguishes_meanings_and_types_in_both_interfaces(self):
+        samples = (
+            ("שֶׁלּוֹ", "שייך לו", "מ״י"),
+            ("שָׁלֵו", "רגוע", "ש״ת"),
+            ("שָׁלֵו", "שם משפחה", "ש״פ"),
+            ("שְׂלָו", "עוף", "ש״ע"),
+            ("שָׁלוּ", "מים", "פ׳"),
+            ("שְׁלוּ", "הוראה", "פ׳"),
+        )
+        isolated, = for_browser("״שלו?״")
+        self.assertEqual(isolated["selected"], -1)
+        for rows in (isolated["choices"], display_readings("הספר שלו")[1]["readings"]):
+            self.assertTrue(all(row["pos"] and plain(row["text"]) == "שלו" for row in rows))
+            for form, clue, pos in samples:
+                with self.subTest(form=form, clue=clue):
+                    self.assertTrue(any(form_key(row["text"]) == form_key(form) and
+                                        clue in row["meaning"] and row["pos"] == pos for row in rows))
+
+    def test_quail_spellings_keep_the_typed_letters_in_words_and_phrases(self):
+        for word, expected in (("שליו", "שְׂלָיו"), ("שלוים", "שַׂלְוִים"), ("שלווים", "שַׂלְוִוים")):
+            with self.subTest(word=word):
+                row, = for_browser(word)
+                self.assertTrue(all(plain(choice["text"]) == word for choice in row["choices"]))
+                self.assertIn((form_key(expected), "ש״ע"),
+                              {(form_key(choice["text"]), choice["pos"]) for choice in row["choices"]})
+        for spelling, bird in (("שלו", "שְׂלָו"), ("שליו", "שְׂלָיו")):
+            first, _ = for_browser("ביצי " + spelling)
+            self.assertEqual(first["compound"]["parts"], ["בֵּיצֵי", bird])
+
+    def test_bird_homographs_keep_distinct_senses_with_their_own_types(self):
+        for spelling, form, clues in (
+            ("קורא", "קוֹרֵא", (("חוגלה", "ש״ע"), ("טקסט", "פ׳"))),
+            ("דרור", "דְּרוֹר", (("ציפור", "ש״ע"), ("חופש", "ש״ע"), ("שם פרטי", "ש״פ"))),
+            ("עורב", "עוֹרֵב", (("עוף", "ש״ע"), ("חוב", "פ׳"))),
+        ):
+            rows = display_readings(spelling)[0]["readings"]
+            for clue, pos in clues:
+                with self.subTest(spelling=spelling, clue=clue):
+                    self.assertTrue(any(form_key(row["text"]) == form_key(form) and
+                                        clue in row["meaning"] and row["pos"] == pos for row in rows))
+
+    def test_source_labels_use_pos_and_only_an_unambiguous_lemma_gloss(self):
+        from vocalize import lexical_label, option_type
+        self.assertEqual(option_type("רְפָאִים", "צורה מקראית"), "ש״ע")
+        self.assertEqual(set(option_type("אֱמוּנִים", "צורה מקראית").split("/")), {"ש״ע", "ש״ת"})
+        self.assertEqual(lexical_label("תִּקֵּן", "תִּקּוּן", "V.MSDR"), ("N", "שם הפעולה של תִּקֵּן"))
+        self.assertIn("התבטא בדיבור", lexical_label("דִּבֵּר", "מְדַבְּרִים", "V;PL;PRS;MASC")[1])
+        self.assertEqual(lexical_label("מָשַׁל", "מָשְׁלוּ", "V;3;PL;PST"), ("V", "נטייה של מָשַׁל"))
+
     def test_shelcha_offers_both_addressees_and_the_bird_in_the_chooser(self):
         word, = for_browser("“שלך?”")
         self.assertEqual(word["selected"], -1)
@@ -330,8 +379,7 @@ class VocalizeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "align"):
             readings("שלום עולם")
 
-    def test_single_word_offers_the_model_reading_beside_rare_lexicon_forms(self):
-        # The lexicon alone holds only a Biblical or verb reading for these spellings.
+    def test_reviewed_homographs_keep_common_and_rarer_readings(self):
         for word, common, rare in (("שלו", "שֶׁלּוֹ", "שָׁלֵו"), ("אותה", "אוֹתָהּ", "אִוְּתָה"),
                                    ("גדול", "גָּדוֹל", "גִּדּוּל"), ("למשל", "לְמָשָׁל", "לִמְשֹׁל")):
             with self.subTest(word=word):
@@ -340,6 +388,13 @@ class VocalizeTests(unittest.TestCase):
                 self.assertEqual(forms[0], form_key(common))
                 self.assertIn(form_key(rare), forms)
                 self.assertEqual(result["preferred"], -1)
+
+    def test_unreviewed_word_still_offers_the_model_beside_dictionary_readings(self):
+        result, = display_readings("החלק")
+        self.assertEqual(result["preferred"], -1)
+        self.assertEqual(form_key(result["readings"][0]["text"]), form_key("הַחֵלֶק"))
+        self.assertEqual(result["readings"][0]["meaning"], "הצעת המודל")
+        self.assertIn(form_key("הַחְלֵק"), {form_key(row["text"]) for row in result["readings"]})
 
     def test_single_word_model_reading_has_no_boundary_marks(self):
         for word, expected in (("מחשב", "מַחְשֵׁב"), ("ילד", "יֶלֶד")):

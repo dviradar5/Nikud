@@ -61,6 +61,10 @@ PREDICATE_PATTERN = re.compile(
 )
 # Common spellings reviewed against the number tables and standard pointed forms.
 REVIEWED_READINGS = {
+    "גדול": {"גָּדוֹל": "בעל ממדים, היקף או חשיבות רבים",
+             "גִּדּוּל": ("צמיחה או עלייה בכמות", "טיפוח צמחים או בעלי חיים", "רקמה שהתפתחה בגוף באופן חריג")},
+    "למשל": {"לְמָשָׁל": "לדוגמה, כשמציגים מקרה שממחיש רעיון",
+             "לִמְשֹׁל": ("לשלוט או להנהיג", "לספר משל כדי להמחיש רעיון")},
     "שומר": GLOSSES["שומר"],
     "אישה": {
         "אִישָּׁה": ("אדם בוגר ממין נקבה", "בת זוג נשואה"),
@@ -211,6 +215,30 @@ def biblical_readings(word):
 
 
 @cache
+def lemma_glosses():
+    labels = defaultdict(set)
+    for (form, meaning), code in reviewed_types().items():
+        if code in {"N", "V", "ADJ"} and meaning not in {"צורת הזכר", "צורת הנקבה"}:
+            labels[form, code].add(meaning)
+    return {key: next(iter(senses)) for key, senses in labels.items() if len(senses) == 1}
+
+
+def lexical_label(lemma, form, tags):
+    source_type = tags.split(";", 1)[0]
+    code = source_type.split(".", 1)[0]
+    gloss = lemma_glosses().get((form_key(lemma), code))
+    if source_type == "V.MSDR":
+        # UniMorph groups action nouns with the verb they derive from.
+        code = "N"
+        label = f"שם הפעולה של {lemma}"
+    elif form_key(lemma) == form_key(form):
+        return code, gloss or PARTS_OF_SPEECH.get(code, "")
+    else:
+        label = f"נטייה של {lemma}"
+    return code, f"{label} ({gloss})" if gloss else label
+
+
+@cache
 def lexicon():
     entries = defaultdict(dict)
     with (DATA / "heb_voc.tsv").open(encoding="utf-8") as source:
@@ -222,9 +250,7 @@ def lexicon():
             # A few UniMorph rows list an unpointed form; they would offer the
             # original spelling back as the only reading.
             if WORD.fullmatch(form) and re.search(rf"[{MARKS}]", form):
-                part = PARTS_OF_SPEECH.get(re.split(r"[.;]", tags, maxsplit=1)[0], "")
-                meaning = f"נטייה של {lemma}" if form_key(lemma) != form_key(form) else part
-                code = re.split(r"[.;]", tags, maxsplit=1)[0]
+                code, meaning = lexical_label(lemma, form, tags)
                 LEXICAL_TYPES[form_key(form)].setdefault(meaning, set()).add(code)
                 _, meanings = entries[plain(form)].setdefault(form_key(form), (form, {}))
                 if meaning or not meanings:
@@ -285,6 +311,10 @@ def option_type(form, meaning):
     code = reviewed_types().get((key, meaning))
     if code:
         return ABBREVIATIONS[code]
+    if meaning == "צורה מקראית":
+        for source, codes in BIBLICAL_FORMS.get(plain(form), {}).items():
+            if form_key(source) == key:
+                return "/".join(ABBREVIATIONS[code] for code in codes.split("/"))
     lexicon()
     labels = LEXICAL_TYPES.get(key, {})
     codes = set()
@@ -329,7 +359,7 @@ def readings(text):
             choices = expand_readings(lexicon().get(word, {}).values())
         else:
             # UniMorph is mostly verb forms and the Biblical list is archaic, so
-            # their readings alone can miss the common one (שלו, אותה, גדול).
+            # their readings alone can miss the common one.
             # Fall through to the model and offer its reading beside them.
             choices = []
         if choices:

@@ -13,11 +13,13 @@ MARKS = "\u05b0-\u05bc\u05c1\u05c2\u05c7"
 ACCENTS = re.compile("[\u0591-\u05af\u05bd\u05bf\u05c4\u05c5]")
 LETTERS = re.compile(f"[א-ת{MARKS}]+")
 REMOVE_MARKS = re.compile(f"[{MARKS}]")
+PARTS_OF_SPEECH = {"HNc": "N", "HV": "V", "HAa": "ADJ", "HD": "ADV"}
 
 
 def extract(directory):
     counts = defaultdict(Counter)
     books = defaultdict(set)
+    types = defaultdict(set)
     for file in sorted(directory.glob("*.xml")):
         for verse in ET.parse(file).iter(OSIS + "verse"):
             words = verse.findall(OSIS + "w")
@@ -27,7 +29,8 @@ def extract(directory):
                 morph = word.get("morph", "")
                 form = word.text or ""
                 # Only Hebrew content words. Keep prefixed and proper-name readings out.
-                if not morph.startswith(("HNc", "HV", "HAa", "HD")) or "/" in morph or "/" in form:
+                code = PARTS_OF_SPEECH.get(morph[:3]) or PARTS_OF_SPEECH.get(morph[:2])
+                if not code or "/" in morph or "/" in form:
                     continue
                 form = unicodedata.normalize("NFC", ACCENTS.sub("", form).replace("\u05ba", "\u05b9"))
                 if not LETTERS.fullmatch(form):
@@ -36,12 +39,14 @@ def extract(directory):
                 if len(spelling) < 3 or spelling == form:
                     continue
                 seen.add((spelling, form))
+                types[form].add(code)
             for spelling, form in seen:
                 counts[spelling][form] += 1
                 books[form].add(file.stem)
     return {
-        spelling: tuple(form for form, count in sorted(forms.items(), key=lambda item: (-item[1], item[0]))
-                        if count >= 3 and len(books[form]) >= 2)
+        spelling: {form: "/".join(sorted(types[form]))
+                   for form, count in sorted(forms.items(), key=lambda item: (-item[1], item[0]))
+                   if count >= 3 and len(books[form]) >= 2}
         for spelling, forms in sorted(counts.items())
     }
 

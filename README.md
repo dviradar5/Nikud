@@ -60,7 +60,7 @@ On either platform, choose **Use suggestions** to return to the suggested readin
 
 Try `ספר` by itself. You can choose **סֵפֶר** (written work), **סַפָּר** (hairdresser), or **סָפַר** (counted), among other readings. In `קראתי ספר אתמול.`, the sentence provides context for **סֵפֶר**. The app suggests the contextual reading and displays available alternatives.
 
-A single word has no context, so Nikud also asks Nakdimon for its reading. That reading appears first, labelled **הצעת המודל**, next to any lexicon readings, and the chooser opens when they differ. For `שלו`, the list shows **שֶׁלּוֹ** first, then the Biblical **שָׁלֵו**. Words with reviewed readings, such as `ספר` and `חמש`, show their reviewed list.
+For a single word without a reviewed entry, Nikud asks Nakdimon for a reading and offers it alongside dictionary alternatives. Reviewed entries give a Hebrew definition and grammatical type for each sense. For `שלו`, the choices include **שֶׁלּוֹ** (his), **שָׁלֵו** (calm), **שְׂלָו** (quail), and **שָׁלוּ** (they pulled something out of the water). The bird is also available for the full spelling `שליו`.
 
 For `שלך` on its own, choose **שֶׁלְּךָ** when addressing a man or **שֶׁלָּךְ** when addressing a woman. **שָׁלָךְ** is the bird. Gender labels also distinguish readings of words such as `אותך` and `דיברת`.
 
