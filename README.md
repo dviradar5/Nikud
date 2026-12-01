@@ -60,6 +60,8 @@ On either platform, choose **Use suggestions** to return to the suggested readin
 
 Try `ספר` by itself. You can choose **סֵפֶר** (written work), **סַפָּר** (hairdresser), or **סָפַר** (counted), among other readings. In `קראתי ספר אתמול.`, the sentence provides context for **סֵפֶר**. The app suggests the contextual reading and displays available alternatives.
 
+A single word has no context, so Nikud also asks Nakdimon for its reading. That reading appears first, labelled **הצעת המודל**, next to any lexicon readings, and the chooser opens when they differ. For `שלו`, the list shows **שֶׁלּוֹ** first, then the Biblical **שָׁלֵו**. Words with reviewed readings, such as `ספר` and `חמש`, show their reviewed list.
+
 Known phrases such as **בֵּית סֵפֶר** and **בֵּית סִפְרִי** appear as a single suggested reading with a definition. Choose **בחירת ניקוד לכל מילה בנפרד** to use the individual word readings.
 
 Options end with a grammatical abbreviation. Different meanings of the same pointed form can have different types: **שׁוֹמֵר — מי שתפקידו להשגיח ולהגן, ש״ע** and **שׁוֹמֵר — משגיח, מגן או מקפיד לקיים דבר, פ׳**.
@@ -96,7 +98,7 @@ On Windows, use **Report a bug** or **Report a word mistake** in Settings or in 
 
 ## Build and test
 
-Install Python 3.12 and the dependencies in `offline/requirements.txt`, then run `python -m unittest discover -s offline`.
+Install Python 3.12, 3.13 or 3.14 and the dependencies in `offline/requirements.txt`, then run `python -m unittest discover -s offline`.
 
 On Windows, build the tray executable from the repository root with `./windows/Build.ps1` in PowerShell. The script uses the Windows .NET Framework compiler. To bundle the worker, install PyInstaller into the Python environment and run the following from `offline`:
 
