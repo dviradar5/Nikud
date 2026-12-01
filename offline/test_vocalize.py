@@ -12,6 +12,18 @@ from grammar import ABBREVIATIONS
 
 
 class VocalizeTests(unittest.TestCase):
+    def test_reviewed_definitions_omit_usage_examples(self):
+        definitions = list(NAMES.values())
+        definitions.extend(meaning for _, meaning in COMPOUNDS.values())
+        definitions.extend(meaning for _, _, meaning, _ in ADDRESS_PAIRS)
+        for source in (MEANINGS, GLOSSES, REVIEWED_READINGS):
+            for forms in source.values():
+                for labels in forms.values():
+                    definitions.extend((labels,) if isinstance(labels, str) else labels)
+        for definition in definitions:
+            with self.subTest(definition=definition):
+                self.assertNotRegex(plain(definition), r"\b(?:למשל|לדוגמה|לדוגמא|כגון)\b|, כמו ")
+
     def test_shelo_distinguishes_meanings_and_types_in_both_interfaces(self):
         samples = (
             ("שֶׁלּוֹ", "שייך לו", "מ״י"),
