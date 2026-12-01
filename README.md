@@ -62,6 +62,8 @@ Try `ספר` by itself. You can choose **סֵפֶר** (written work), **סַפּ
 
 A single word has no context, so Nikud also asks Nakdimon for its reading. That reading appears first, labelled **הצעת המודל**, next to any lexicon readings, and the chooser opens when they differ. For `שלו`, the list shows **שֶׁלּוֹ** first, then the Biblical **שָׁלֵו**. Words with reviewed readings, such as `ספר` and `חמש`, show their reviewed list.
 
+For `שלך` on its own, choose **שֶׁלְּךָ** when addressing a man or **שֶׁלָּךְ** when addressing a woman. **שָׁלָךְ** is the bird. Gender labels also distinguish readings of words such as `אותך` and `דיברת`.
+
 Known phrases such as **בֵּית סֵפֶר** and **בֵּית סִפְרִי** appear as a single suggested reading with a definition. Choose **בחירת ניקוד לכל מילה בנפרד** to use the individual word readings.
 
 Options end with a grammatical abbreviation. Different meanings of the same pointed form can have different types: **שׁוֹמֵר — מי שתפקידו להשגיח ולהגן, ש״ע** and **שׁוֹמֵר — משגיח, מגן או מקפיד לקיים דבר, פ׳**.

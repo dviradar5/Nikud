@@ -4,7 +4,7 @@ from unittest.mock import patch
 from app import for_browser
 from biblical_forms import FORMS as BIBLICAL_FORMS
 from compounds import COMPOUNDS
-from vocabulary import GLOSSES
+from vocabulary import ADDRESS_PAIRS, GLOSSES
 from vocalize import (MEANINGS, REVIEWED_READINGS, display_readings, form_key, plain,
                       readings, restore_lexical_dagesh)
 from names import NAMES
@@ -12,6 +12,55 @@ from grammar import ABBREVIATIONS
 
 
 class VocalizeTests(unittest.TestCase):
+    def test_shelcha_offers_both_addressees_and_the_bird_in_the_chooser(self):
+        word, = for_browser("“שלך?”")
+        self.assertEqual(word["selected"], -1)
+        self.assertEqual(word["original"], "שלך")
+        self.assertEqual(
+            [(form_key(row["text"]), row["meaning"], row["pos"]) for row in word["choices"]],
+            [(form_key("שֶׁלְּךָ"), "שייכות בפנייה לזכר", "מ״י"),
+             (form_key("שֶׁלָּךְ"), "שייכות בפנייה לנקבה", "מ״י"),
+             (form_key("שָׁלָךְ"), "עוף דורס הצולל למים כדי לצוד דגים", "ש״ע")])
+
+    def test_address_pairs_survive_model_ranking_and_preserve_spelling(self):
+        for masculine, feminine, gloss, code in ADDRESS_PAIRS:
+            spelling = plain(masculine)
+            with self.subTest(spelling=spelling, gloss=gloss):
+                self.assertEqual(plain(feminine), spelling)
+                self.assertNotEqual(form_key(masculine), form_key(feminine))
+                word, = display_readings(spelling)
+                self.assertEqual(word["preferred"], -1)
+                rows = word["readings"]
+                self.assertTrue(all(plain(row["text"]) == spelling for row in rows))
+                for form, gender in ((masculine, "לזכר"), (feminine, "לנקבה")):
+                    self.assertEqual(sum(
+                        form_key(row["text"]) == form_key(form) and
+                        row["meaning"] == f"{gloss} בפנייה {gender}" and row["pos"] == ABBREVIATIONS[code]
+                        for row in rows), 1)
+
+    def test_address_pairs_keep_other_senses_and_existing_marks(self):
+        word, = display_readings("לך")
+        self.assertIn((form_key("לֵךְ"), "פ׳"),
+                      {(form_key(row["text"]), row["pos"]) for row in word["readings"]})
+        word = readings("הספר שֶׁלָּךְ")[1]
+        self.assertEqual(word["readings"], [{"text": "שֶׁלָּךְ", "meaning": ""}])
+        for form in ("שֶׁלְּךָ", "שֶׁלָּךְ"):
+            with self.subTest(form=form), patch("vocalize.predict", return_value="זֶה " + form):
+                word = readings("זה שלך")[1]
+                self.assertEqual(form_key(word["readings"][word["preferred"]]["text"]), form_key(form))
+                self.assertEqual(len(word["readings"]), 3)
+
+    def test_full_spelling_past_tense_keeps_the_typed_yod_in_both_genders(self):
+        for spelling, masculine, feminine in (
+            ("דיברת", "דִּיבַּרְתָּ", "דִּיבַּרְתְּ"),
+            ("חיכית", "חִיכִּיתָ", "חִיכִּית"),
+        ):
+            with self.subTest(spelling=spelling):
+                word, = for_browser(spelling)
+                self.assertEqual(word["selected"], -1)
+                verbs = {form_key(row["text"]) for row in word["choices"] if row["pos"] == "פ׳"}
+                self.assertLessEqual({form_key(masculine), form_key(feminine)}, verbs)
+
     def test_grammar_distinguishes_meanings_with_identical_pointing(self):
         options = display_readings("שומר")[0]["readings"]
         self.assertEqual([item["pos"] for item in options], ["ש״ע", "פ׳", "ש״ע", "ש״פ"])

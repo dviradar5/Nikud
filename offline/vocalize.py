@@ -10,7 +10,7 @@ from pathlib import Path
 
 from biblical_forms import FORMS as BIBLICAL_FORMS
 from compounds import COMPOUNDS
-from vocabulary import GLOSSES
+from vocabulary import ADDRESS_PAIRS, GLOSSES
 from names import NAMES
 from grammar import ABBREVIATIONS, FORM_GROUPS, SENSE_TYPES
 
@@ -205,6 +205,11 @@ def predict(*args, **kwargs):
     return run_prediction(*args, **kwargs)
 
 
+def biblical_readings(word):
+    return {form_key(form): (form, {"צורה מקראית": None})
+            for form in BIBLICAL_FORMS.get(word, ())}
+
+
 @cache
 def lexicon():
     entries = defaultdict(dict)
@@ -226,6 +231,16 @@ def lexicon():
                     if meaning:
                         meanings.pop("", None)
                     meanings[meaning] = None
+    for masculine, feminine, gloss, code in ADDRESS_PAIRS:
+        for form, gender in ((masculine, "לזכר"), (feminine, "לנקבה")):
+            spelling = plain(form)
+            if spelling not in entries:
+                entries[spelling] = biblical_readings(spelling)
+            key = form_key(form)
+            meaning = f"{gloss} בפנייה {gender}"
+            _, meanings = entries[spelling].setdefault(key, (form, {}))
+            meanings[meaning] = None
+            LEXICAL_TYPES[key].setdefault(meaning, set()).add(code)
     for word, forms in MEANINGS.items():
         for form, meaning in forms.items():
             entries[word][form_key(form)] = (form, {meaning: None})
@@ -359,8 +374,7 @@ def readings(text):
         else:
             candidates = dictionary.get(word, {}).copy()
             if not candidates:
-                candidates = {form_key(form): (form, ("צורה מקראית",))
-                              for form in BIBLICAL_FORMS.get(word, ())}
+                candidates = biblical_readings(word)
             model = restore_lexical_dagesh(model, candidates)
             model_key = form_key(model)
             if word in GLOSSES and model_key not in candidates and len(words) > 1:
