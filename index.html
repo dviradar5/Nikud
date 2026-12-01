@@ -25,7 +25,8 @@
   .ambiguous { font: inherit; color: #174936; padding: 0 2px; border: 0; border-bottom: 2px solid #699078; background: #e5eee4; }
   .unresolved { background: #fff0bb; border-color: #ad7a27; }
   #review { margin-top: 14px; }
-  #options { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
+  #options { display: flex; flex-wrap: wrap; gap: 8px; overflow-x: auto; padding: 14px 6px 6px; }
+  #options button { flex: none; white-space: nowrap; }
   #options button[aria-pressed="true"] { background: #174936; color: white; }
   #marks:not([hidden]) { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 12px; }
   #marks button { position: relative; padding: 4px; width: 34px; height: 36px; font: 21px Arial, sans-serif; }
@@ -232,6 +233,7 @@
     title.replaceChildren('Choose a reading for ', label);
     const options = byId('options');
     options.replaceChildren();
+    options.scrollLeft = 0;
     const start = compoundStart(index);
     if (start >= 0) {
       const phrase = words[start];

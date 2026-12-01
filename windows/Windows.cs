@@ -255,6 +255,50 @@ namespace Nikud
         }
     }
 
+    internal sealed class ReadingComboBox : ComboBox
+    {
+        private const int WS_HSCROLL = 0x00100000;
+        private const int CB_SETHORIZONTALEXTENT = 0x015e;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+        internal ReadingComboBox(string accessibleName)
+        {
+            AccessibleName = accessibleName;
+            RightToLeft = RightToLeft.Yes;
+            Dock = DockStyle.Top;
+            DropDownStyle = ComboBoxStyle.DropDownList;
+            Font = new Font("Segoe UI", 11);
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var settings = base.CreateParams;
+                settings.Style |= WS_HSCROLL;
+                return settings;
+            }
+        }
+
+        protected override void OnDropDown(EventArgs e)
+        {
+            base.OnDropDown(e);
+            int widest = 0;
+            using (var graphics = CreateGraphics())
+            {
+                foreach (var item in Items)
+                {
+                    var size = TextRenderer.MeasureText(graphics, GetItemText(item), Font, Size.Empty,
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.RightToLeft);
+                    widest = Math.Max(widest, size.Width);
+                }
+            }
+            SendMessage(Handle, CB_SETHORIZONTALEXTENT, (IntPtr)widest, IntPtr.Zero);
+        }
+    }
+
     internal sealed class ReadingsDialog : Form
     {
         private readonly Dictionary<Word, ComboBox> choices = new Dictionary<Word, ComboBox>();
@@ -312,12 +356,7 @@ namespace Nikud
                     var next = words[i + 1];
                     var original = source.Substring(word.Start, next.Start + next.Original.Length - word.Start);
                     rows.Controls.Add(new Label { Text = original + "  (צירוף)", RightToLeft = RightToLeft.Yes, AutoSize = true, Dock = DockStyle.Fill });
-                    var phrase = new ComboBox
-                    {
-                        AccessibleName = "Phrase reading for " + original, RightToLeft = RightToLeft.Yes,
-                        Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList,
-                        Font = new Font("Segoe UI", 11),
-                    };
+                    var phrase = new ReadingComboBox("Phrase reading for " + original);
                     phrase.Items.Add(string.Join(" ", word.Compound.Parts) + " — " + word.Compound.Meaning);
                     phrase.Items.Add("בחירת ניקוד לכל מילה בנפרד");
                     phrase.SelectedIndex = 0;
@@ -339,10 +378,7 @@ namespace Nikud
                 var context = source.Substring(start, end - start).Replace('\r', ' ').Replace('\n', ' ');
                 var label = new Label { Text = context.Trim() == word.Original ? word.Original : word.Original + "  (" + context + ")", RightToLeft = RightToLeft.Yes, AutoSize = true, Dock = DockStyle.Fill };
                 rows.Controls.Add(label);
-                var select = new ComboBox {
-                    AccessibleName = "Reading for " + word.Original, RightToLeft = RightToLeft.Yes, Dock = DockStyle.Top,
-                    DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 11),
-                };
+                var select = new ReadingComboBox("Reading for " + word.Original);
                 foreach (var reading in word.Readings)
                     select.Items.Add(string.IsNullOrEmpty(reading.Meaning) ? reading.Text : reading.Text + " — " + reading.Meaning);
                 select.SelectedIndex = word.Selected;
